@@ -2,9 +2,9 @@
 
 A local research pipeline for anime scene generation, transparent character art, and reference-guided editing with Qwen-Image-2.1. It combines bilingual prompt planning, PCA-based style steering, and Metal weight reconstruction. The benchmarks compare portable GGUF with Metal and measure 8-step Turbo rendering on Apple Silicon.
 
-![A coral-haired anime character in a park scene, as a transparent full-body cutout, and waving in a reference-guided edit](docs/figures/generation-examples.jpg)
+![Turbo-generated park scene, transparent character cutout, and the edit that uses both images as references](docs/figures/generation-examples.jpg)
 
-*Figure 1. A scene, transparent character, and one-reference edit rendered with 8-step Turbo on Metal. The checkerboard shows the character PNG's alpha channel.*
+*Figure 1. All three images were generated with 8-step Turbo on Metal. The edit on the right uses the cutout for character identity and the park scene for composition and lighting. The checkerboard shows the cutout's alpha channel.*
 
 ## Pipeline
 
@@ -65,6 +65,14 @@ Times come from ComfyUI execution events. Each first render was the first job in
 ![One-reference and two-reference edits made with 35-step Standard and 8-step Turbo on Metal, with a maximum absolute RGB difference heatmap for each pair](docs/figures/reference-edits-standard-vs-turbo.jpg)
 
 *Figure 5. The two presets retain the character's hair and outfit in both edits, with differences in gesture, framing, and lighting. As in Figure 4, each heatmap shows the largest absolute RGB channel difference per pixel, with values of 64 or higher sharing the top color.*
+
+### Turbo-generated references
+
+We also rendered both edits with Turbo-generated references. The one-reference edit uses the transparent cutout as its character reference. The two-reference edit adds the park scene as its second reference and is shown in Figure 1.
+
+![One-reference and two-reference edits from the Standard and Turbo pipelines, each using its own preset to generate the references, with RGB difference heatmaps](docs/figures/reference-edits-end-to-end.jpg)
+
+*Figure 6. End-to-end comparison on Metal. Standard uses 35-step sampling and 35-step references. Turbo uses 8-step sampling and Turbo references. Within each row, the positive prompt, seed, output size, and reference-encoding resolution are held fixed. The heatmaps use the same maximum absolute RGB difference metric and 0–64 display scale as Figure 5.*
 
 ## Run locally
 
