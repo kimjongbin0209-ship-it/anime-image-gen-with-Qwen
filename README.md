@@ -8,9 +8,9 @@ A local research pipeline for anime scene generation, transparent character art,
 
 ## Pipeline
 
-![Ollama prompt planning and Metal reconstruction feed separate Standard and FastGen render paths. The offline PCA calibration feeds Standard. Four FastGen outputs show the scene, cutout, and both reference edits.](docs/figures/pipeline-workflow.png)
+![Ollama prompt planning and Metal reconstruction feed separate Standard and FastGen render paths. The offline PCA calibration feeds Standard. In the Turbo outputs, arrows link the cutout to both edits and the park scene to the two-reference edit.](docs/figures/pipeline-workflow.png)
 
-*Figure 2. Standard applies a PCA-calibrated residual during denoising. FastGen uses the Turbo LoRA and produces the four examples on the right.*
+*Figure 2. Standard applies a PCA-calibrated residual during denoising. FastGen uses the Turbo LoRA. The one-reference edit reuses the Turbo cutout. The two-reference edit reuses the cutout and the Turbo park scene.*
 
 Local Qwen3.5 in Ollama turns a Korean or English brief into an English render plan. For a new character, the planner fills in unspecified visual details such as pose and expression. The standard character preset uses a second planning pass to derive negative prompts from the brief and proposed design, then adds cutout defaults. Finalized prompt files and saved plans bypass Ollama. The encoder assigns edit images to ordered reference slots as latents.
 
