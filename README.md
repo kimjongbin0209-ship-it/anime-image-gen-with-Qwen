@@ -8,9 +8,9 @@ A local research pipeline for anime scene generation, transparent character art,
 
 ## Pipeline
 
-![Illustrated workflow showing the inputs, paired standard and FastGen scene renders, four Turbo output examples, and the standard and FastGen sampling branches](docs/figures/pipeline-workflow.png)
+![Three panels show the character brief and edit references, the Qwen denoising loop and paired scene renders, and the Turbo cutout and reference edits. The standard and FastGen sampling branches rejoin at VAE decode.](docs/figures/pipeline-workflow.png)
 
-*Figure 2. Paired 1024 × 1024 Metal scene renders from the standard and FastGen presets. The output panel shows Turbo examples across all four tasks. The edit examples use references generated with the 35-step preset.*
+*Figure 2. The 1024 × 1024 Metal scene renders share a positive prompt and seed. The warm FastGen run reuses cached upstream nodes and reruns denoising. The Turbo edits on the right use references from the 35-step runs.*
 
 Ollama with Qwen3.5 can turn a short brief into an English render plan. A saved plan or prompt file goes directly to ComfyUI. For editing, references are encoded as latents and inserted at their ordered image slots.
 
