@@ -56,7 +56,11 @@ class CharacterModeTest(unittest.TestCase):
             ({"from_plan": "legacy.json"}, {"width": 768}, None),
             ({"from_plan": "off.json"}, {"style_profile": ""}, ""),
             ({"from_plan": "pilot.json"}, {"style_profile": GAME_STYLE_PROFILE}, GAME_STYLE_PROFILE),
-            ({"preset": "turbo"}, {}, None),
+            ({"preset": "turbo"}, {}, EXPANDED_GAME_STYLE_PROFILE),
+            ({"preset": "turbo", "style_profile": ""}, {}, ""),
+            ({"from_plan": "legacy-turbo.json"}, {"preset": "turbo"}, None),
+            ({"from_plan": "legacy-turbo.json", "style_profile": EXPANDED_GAME_STYLE_PROFILE},
+             {"preset": "turbo"}, EXPANDED_GAME_STYLE_PROFILE),
             ({"checkpoint": "another-model.gguf"}, {}, None),
         ):
             with self.subTest(overrides=overrides, saved=saved):
@@ -138,6 +142,12 @@ class CharacterModeTest(unittest.TestCase):
         nodes = build_workflow(record, ["uploaded.png"], "test")
         self.assertEqual(nodes["4"]["inputs"]["resolution"], 512)
         self.assertEqual(nodes["11"]["inputs"]["lora_name"], TURBO_LORA)
+        self.assertEqual(nodes["12"]["inputs"]["model"], ["11", 0])
+        self.assertEqual(nodes["12"]["inputs"]["profile"], EXPANDED_GAME_STYLE_PROFILE)
+        self.assertEqual(nodes["12"]["inputs"]["block"], GAME_STYLE_BLOCK)
+        self.assertEqual(nodes["12"]["inputs"]["strength"], GAME_STYLE_STRENGTH)
+        self.assertEqual(nodes["6"]["inputs"]["model"], ["12", 0])
+        self.assertEqual(nodes["6"]["inputs"]["device"], "off")
         self.assertEqual(nodes["8"]["inputs"]["steps"], 8)
         self.assertEqual(nodes["8"]["inputs"]["cfg"], 1.0)
         self.assertEqual(nodes["10"]["inputs"]["images"], ["14", 0])

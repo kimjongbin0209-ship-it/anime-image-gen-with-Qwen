@@ -398,13 +398,15 @@ def render_settings(args, saved_settings, negative_prompt, mode="scene"):
     if explicit_profile is not None and explicit_profile != saved_settings.get("style_profile"):
         for key in ("style_block", "style_strength", "style_tokens"):
             style[key] = getattr(args, key, None)
-    supports_steering = not turbo and options["checkpoint"] == qwen_image.CHECKPOINT
+    supports_steering = options["checkpoint"] == qwen_image.CHECKPOINT
     if (style["style_profile"] is None and supports_steering
             and not saved_settings and getattr(args, "from_plan", None) is None):
         style["style_profile"] = qwen_image.EXPANDED_GAME_STYLE_PROFILE
     if style["style_profile"] or style["style_lora"]:
         if not supports_steering:
-            raise ValueError("The current style pilot requires the standard preset and the ChatR step90000 Q4 model.")
+            raise ValueError("Style steering requires the ChatR step90000 Q4 model.")
+        if turbo and (style["style_tokens"] or style["style_lora"]):
+            raise ValueError("Learned style tokens and custom style LoRA require the standard preset.")
         for key in ("style_profile", "style_lora"):
             value = style[key]
             if value is not None and (not isinstance(value, str) or not value.endswith(".safetensors")):
@@ -466,7 +468,7 @@ def main():
     parser.add_argument("--sampler", choices=("er_sde", "euler"))
     profiles = parser.add_mutually_exclusive_group()
     profiles.add_argument("--style-profile",
-                          help="Qwen PCA profile filename. New standard ChatR Q4 renders default to the expanded game profile.")
+                          help="Qwen PCA profile filename. New ChatR Q4 renders default to the expanded game profile.")
     profiles.add_argument("--no-style-profile", dest="style_profile", action="store_const", const="",
                           help="Disable PCA steering for this render, including saved settings.")
     parser.add_argument("--style-block", type=int, help="PCA steering block index (game profile: 20, otherwise: 31).")

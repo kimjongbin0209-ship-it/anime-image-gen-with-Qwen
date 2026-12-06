@@ -2,19 +2,19 @@
 
 A local research pipeline for anime scene generation, transparent character art, and reference-guided editing with Qwen-Image-2.1. It combines bilingual prompt planning, PCA-based style steering, and Metal weight reconstruction. The benchmarks compare portable GGUF with Metal and measure 8-step Turbo rendering on Apple Silicon.
 
-![Turbo-generated park scene, transparent character cutout, and the edit that uses both images as references](docs/figures/generation-examples.jpg)
+![PCA-steered 8-step Turbo scene, transparent cutout, and an edit that uses both as references](docs/figures/generation-examples.jpg)
 
-*Figure 1. All three images were generated with 8-step Turbo on Metal. The edit on the right uses the cutout for character identity and the park scene for composition and lighting. The checkerboard shows the cutout's alpha channel.*
+*Figure 1. All three images were generated with PCA-steered 8-step Turbo on Metal. The edit on the right uses the cutout for character identity and the park scene for composition and lighting. The checkerboard shows the cutout's alpha channel.*
 
 ## Pipeline
 
-![Ollama prompt planning and Metal reconstruction feed separate Standard and FastGen render paths. The offline PCA calibration feeds Standard. In the Turbo outputs, arrows link the cutout to both edits and the park scene to the two-reference edit.](docs/figures/pipeline-workflow.png)
+![Ollama prompt planning and Metal reconstruction feed separate Standard and FastGen render paths. The offline PCA calibration feeds both presets. In the Turbo outputs, arrows link the cutout to both edits and the park scene to the two-reference edit.](docs/figures/pipeline-workflow.png)
 
-*Figure 2. Standard applies a PCA-calibrated residual during denoising. FastGen uses the Turbo LoRA. The one-reference edit reuses the Turbo cutout. The two-reference edit reuses the cutout and the Turbo park scene.*
+*Figure 2. Standard and FastGen apply the same PCA-calibrated residual at DiT block 20. FastGen also uses the 8-step Turbo LoRA. The one-reference edit reuses the cutout. The two-reference edit adds the park scene.*
 
 Local Qwen3.5 in Ollama turns a Korean or English brief into an English render plan. For a new character, the planner fills in unspecified visual details such as pose and expression. The standard character preset uses a second planning pass to derive negative prompts from the brief and proposed design, then adds cutout defaults. Finalized prompt files and saved plans bypass Ollama. The encoder assigns edit images to ordered reference slots as latents.
 
-To fit the style profile, we measure foreground-weighted activation differences between matched target and contrast images at two noise levels. We apply SVD to the normalized differences and project the mean contrast onto the top three principal directions. During standard denoising, a ComfyUI node interpolates and scales the calibrated directions by noise level, then adds a bounded residual to generated image tokens at DiT block 20. The benchmark uses strength 1.75. [PCA fit and residual](qwen_style_steering.py) · [ComfyUI node](qwen_style_comfy_node.py)
+To fit the style profile, we measure foreground-weighted activation differences between matched target and contrast images at two noise levels. We apply SVD to the normalized differences and project the mean contrast onto the top three principal directions. During denoising in both presets, a ComfyUI node interpolates and scales the calibrated directions by noise level, then adds a bounded residual to generated image tokens at DiT block 20. The benchmark uses strength 1.75. [PCA fit and residual](qwen_style_steering.py) · [ComfyUI node](qwen_style_comfy_node.py)
 
 The Metal kernel reconstructs eligible Q4_K and Q6_K weights on MPS. It follows the portable decoder's FP16 rounding before writing FP16 or BF16 weights for PyTorch Linear. [Metal kernel](qwen_mps_kquant.metal)
 
@@ -51,28 +51,53 @@ The benchmark covers one character brief and one run per backend per case. The s
 
 ## FastGen benchmark
 
-Both presets ran on Metal. Each pair used the same compiled positive prompt, seed 42, output dimensions, and ordered references. The edits used the same 35-step reference images as the backend benchmark. Standard used 35 `er_sde` steps at CFG 5.0 with negative prompts and PCA style steering. Turbo used the Turbo LoRA and 8 Euler steps at CFG 1.0.
+Both presets ran on Metal with the same PCA profile at DiT block 20 and strength 1.75. Each pair used the same positive prompt, seed 42, output dimensions, and ordered references. Standard used 35 `er_sde` steps at CFG 5.0 with negative prompts. FastGen used the Turbo LoRA and 8 Euler steps at CFG 1.0. Both paths disabled the Qwen reference K/V cache while applying the style hook.
 
-| Task | Output size | 35-step Standard (first) | 8-step Turbo (first) | 8-step Turbo (warm) |
-| --- | --- | ---: | ---: | ---: |
-| Background scene | 1024 × 1024 | 15m 36s | 2m 20s | **1m 57s** |
-| Transparent character | 1024 × 1536 | 24m 50s | 3m 29s | — |
-| Edit with one reference | 1024 × 1024 | 35m 49s | 4m 52s | — |
-| Edit with two references | 1024 × 1024 | 1h 49m 57s | 5m 22s | — |
+### Reference edits
 
-Times come from ComfyUI execution events. Each first render was the first job in a fresh server process. We measured a warm run for the scene after priming the server with a different seed. The measured job reused upstream nodes and ran all eight denoising steps. Its decoded RGBA pixels matched the first Turbo render exactly.
+![One-reference and two-reference edits from 35-step Standard and 8-step Turbo with matching PCA settings and reference inputs](docs/figures/reference-edits-standard-vs-turbo.jpg)
 
-![One-reference and two-reference edits made with 35-step Standard and 8-step Turbo on Metal, with a maximum absolute RGB difference heatmap for each pair](docs/figures/reference-edits-standard-vs-turbo.jpg)
-
-*Figure 5. The two presets retain the character's hair and outfit in both edits, with differences in gesture, framing, and lighting. As in Figure 4, each heatmap shows the largest absolute RGB channel difference per pixel, with values of 64 or higher sharing the top color.*
+*Figure 5. Both presets use the same 35-step reference images for each edit. The RGB difference heatmaps share Figure 4's display scale.*
 
 ### Turbo-generated references
 
-We also rendered both edits with Turbo-generated references. The one-reference edit uses the transparent cutout as its character reference. The two-reference edit adds the park scene as its second reference and is shown in Figure 1.
+FastGen also generated the inputs for a second pair of edits. The one-reference edit uses the Turbo cutout. The two-reference edit adds the Turbo park scene, as shown in Figure 1.
 
-![One-reference and two-reference edits from the Standard and Turbo pipelines, each using its own preset to generate the references, with RGB difference heatmaps](docs/figures/reference-edits-end-to-end.jpg)
+![One-reference and two-reference edits from the Standard and Turbo pipelines with PCA enabled and references generated by each preset](docs/figures/reference-edits-end-to-end.jpg)
 
-*Figure 6. End-to-end comparison on Metal. Standard uses 35-step sampling and 35-step references. Turbo uses 8-step sampling and Turbo references. Within each row, the positive prompt, seed, output size, and reference-encoding resolution are held fixed. The heatmaps use the same maximum absolute RGB difference metric and 0–64 display scale as Figure 5.*
+*Figure 6. Both paths use PCA. Standard conditions on 35-step outputs, and Turbo conditions on 8-step outputs. Within each row, the positive prompt, seed, output size, and reference-encoding resolution are held fixed. The heatmaps use the same scale as Figure 5.*
+
+### Render time
+
+| Task | Output size | 35-step + PCA (first) | 8-step + PCA (first) | 8-step + PCA (warm) |
+| --- | --- | ---: | ---: | ---: |
+| Background scene | 1024 × 1024 | 15m 36s | 2m 21s | **2m 00s** |
+| Transparent character | 1024 × 1536 | 24m 50s | 3m 33s | — |
+| Edit with one reference | 1024 × 1024 | 35m 49s | 5m 01s | — |
+| Edit with two references | 1024 × 1024 | 1h 49m 57s | 5m 19s | — |
+
+Times use ComfyUI execution events. Each first render was the first job in a fresh server process. The warm scene reused upstream nodes after a seed-43 warmup and ran all eight denoising steps at seed 42. Its total ComfyUI execution time was 120.007 seconds, and its decoded RGBA pixels matched the first Turbo scene.
+
+![Grouped bars show Standard and Turbo first-render times with PCA enabled, with a second panel showing percentage time saved for four tasks](docs/figures/fastgen-render-times.png)
+
+*Figure 7. First-render times on the Apple M4 Pro with the same PCA profile in both presets. The right panel shows the relative reduction from Standard to Turbo.*
+
+With PCA active in both paths, FastGen cut first-render time by **84.9–95.2%** across the four tasks, equivalent to **6.6–20.7×** rendering speed for these runs.
+
+### Style and visual quality
+
+FastGen targets short iterations on pose, expression, and composition. The benchmark outputs retain the character's coral-pink hair and outfit. In the fixed two-reference edit in Figure 5, Turbo renders the requested wave beside the bench with soft shading and a readable full-body pose. These visual cues make the faster preset a practical way to iterate on the same character brief.
+
+We compared edge and multiscale detail statistics alongside luminance and saturation statistics for the four matched render pairs. The cutout measurements use the alpha foreground. The other rows use the whole image, including its lighting and background. We standardize the features on the calibration pairs, then divide each root-mean-square group distance by the median distance among held-out target–contrast style pairs. Smaller values indicate closer measured appearance, with 1.00× representing that median contrast.
+
+| Task | Edge and detail distance | Tone and saturation distance |
+| --- | ---: | ---: |
+| Background scene | 0.43× | 0.70× |
+| Transparent character | 0.68× | 1.20× |
+| Edit with one reference | 1.41× | 0.88× |
+| Edit with two references | 7.24× | 0.46× |
+
+The scene and cutout are closest on edge and detail statistics. The two-reference edit has the largest detail gap, visible in the stronger outlines and denser foliage and ground texture of the Standard output in Figure 5. Its tone and saturation statistics are closer on the same relative scale.
 
 ## Run locally
 
@@ -109,6 +134,7 @@ Place the files at the paths below, relative to `.qwen-local/ComfyUI/`. The chec
 | [Qwen3-VL 8B INT8 text encoder](https://huggingface.co/Comfy-Org/Qwen-Image-2.1/blob/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors) | `models/text_encoders/qwen3vl_8b_int8_convrot.safetensors` |
 | [Qwen-Image-2.1 RGBA VAE](https://huggingface.co/Comfy-Org/Qwen-Image-2.1/blob/main/vae/qwen_image_2.1_vae_bf16.safetensors) | `models/vae/qwen_image_2.1_vae_bf16.safetensors` |
 | [BiRefNet cutout fallback](https://huggingface.co/Comfy-Org/BiRefNet/blob/main/background_removal/birefnet.safetensors) | `models/background_removal/birefnet.safetensors` |
+| ChatR Labs 8-step Turbo LoRA | `models/loras/chatrlabs-omni-turbo-8step-fp32.safetensors` |
 
 ### Start a backend
 
@@ -154,6 +180,8 @@ EOF
 python3 anime_pipeline.py --mode character --prompt-file runs/character.txt \
   --preset standard --seed 42 --timeout 21600
 ```
+
+For FastGen, use `--preset turbo` with the Turbo LoRA and a positive prompt. New renders with the included ChatR Q4_K_M checkpoint use the bundled PCA profile in both presets. `--no-style-profile` disables it for a new run. Saved plans replay their recorded profile setting.
 
 For a background scene, use `--mode scene` and add a location to the prompt. For edits, add `--reference path/to/image.png` once per image, in the order used by the prompt's `<image1>` and `<image2>` references. Set `--reference-resolution 768` to reproduce the two-reference memory setting.
 
