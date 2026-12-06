@@ -1,20 +1,22 @@
 # Anime Image Generation with Qwen
 
-A local research pipeline for anime scene generation, transparent character art, and reference-guided editing with Qwen-Image-2.1. The benchmark measures render time and exact pixel agreement when a Metal kernel replaces portable GGUF weight reconstruction on Apple Silicon.
+A local research pipeline for anime scene generation, transparent character art, and reference-guided editing with Qwen-Image-2.1. It combines bilingual prompt planning, PCA-based style steering, and Metal weight reconstruction. The benchmarks compare portable GGUF with Metal and measure 8-step Turbo rendering on Apple Silicon.
 
 ![A coral-haired anime character in a park scene, as a transparent full-body cutout, and waving in a reference-guided edit](docs/figures/generation-examples.jpg)
 
-*Figure 1. Three outputs from the standard 35-step benchmark. The checkerboard shows the character PNG's alpha channel.*
+*Figure 1. A scene, transparent character, and one-reference edit rendered with 8-step Turbo on Metal. The checkerboard shows the character PNG's alpha channel.*
 
 ## Pipeline
 
-![Three panels show the character brief and edit references, the Qwen denoising loop and paired scene renders, and the Turbo cutout and reference edits. The standard and FastGen sampling branches rejoin at VAE decode.](docs/figures/pipeline-workflow.png)
+![Ollama prompt planning and Metal reconstruction feed separate Standard and FastGen render paths. The offline PCA calibration feeds Standard. Four FastGen outputs show the scene, cutout, and both reference edits.](docs/figures/pipeline-workflow.png)
 
-*Figure 2. The 1024 × 1024 Metal scene renders share a positive prompt and seed. The warm FastGen run reuses cached upstream nodes and reruns denoising. The Turbo edits on the right use references from the 35-step runs.*
+*Figure 2. Standard applies a PCA-calibrated residual during denoising. FastGen uses the Turbo LoRA and produces the four examples on the right.*
 
-Ollama with Qwen3.5 can turn a short brief into an English render plan. A saved plan or prompt file goes directly to ComfyUI. For editing, references are encoded as latents and inserted at their ordered image slots.
+Local Qwen3.5 in Ollama turns a Korean or English brief into an English render plan. For a new character, the planner fills in unspecified visual details such as pose and expression. The standard character preset uses a second planning pass to derive negative prompts from the brief and proposed design, then adds cutout defaults. Finalized prompt files and saved plans bypass Ollama. The encoder assigns edit images to ordered reference slots as latents.
 
-The [Metal kernel](qwen_mps_kquant.metal) reconstructs eligible Q4_K and Q6_K tensors on MPS, reproducing the portable decoder's FP16 rounding before writing FP16 or BF16 weights for PyTorch Linear. The [style node](qwen_style_comfy_node.py) applies the included PCA direction to generated image tokens. The profile was fit from 249 target–contrast pairs across 23 works.
+To fit the style profile, we measure foreground-weighted activation differences between matched target and contrast images at two noise levels. We apply SVD to the normalized differences and project the mean contrast onto the top three principal directions. During standard denoising, a ComfyUI node interpolates and scales the calibrated directions by noise level, then adds a bounded residual to generated image tokens at DiT block 20. The benchmark uses strength 1.75. [PCA fit and residual](qwen_style_steering.py) · [ComfyUI node](qwen_style_comfy_node.py)
+
+The Metal kernel reconstructs eligible Q4_K and Q6_K weights on MPS. It follows the portable decoder's FP16 rounding before writing FP16 or BF16 weights for PyTorch Linear. [Metal kernel](qwen_mps_kquant.metal)
 
 ## GGUF and Metal benchmark
 
@@ -46,6 +48,23 @@ The runs used an **Apple M4 Pro with 24 GB of unified memory**, PyTorch 2.14.0, 
 - **Pixel comparison.** We decoded each PNG to 8-bit RGBA and compared all pixels. The largest channel differences in the one-reference and two-reference cases were 195 and 47, respectively, on a 0–255 scale.
 
 The benchmark covers one character brief and one run per backend per case. The source of the pixel differences in reference edits remains undetermined.
+
+## FastGen benchmark
+
+Both presets ran on Metal. Each pair used the same compiled positive prompt, seed 42, output dimensions, and ordered references. The edits used the same 35-step reference images as the backend benchmark. Standard used 35 `er_sde` steps at CFG 5.0 with negative prompts and PCA style steering. Turbo used the Turbo LoRA and 8 Euler steps at CFG 1.0.
+
+| Task | Output size | 35-step Standard (first) | 8-step Turbo (first) | 8-step Turbo (warm) |
+| --- | --- | ---: | ---: | ---: |
+| Background scene | 1024 × 1024 | 15m 36s | 2m 20s | **1m 57s** |
+| Transparent character | 1024 × 1536 | 24m 50s | 3m 29s | — |
+| Edit with one reference | 1024 × 1024 | 35m 49s | 4m 52s | — |
+| Edit with two references | 1024 × 1024 | 1h 49m 57s | 5m 22s | — |
+
+Times come from ComfyUI execution events. Each first render was the first job in a fresh server process. We measured a warm run for the scene after priming the server with a different seed. The measured job reused upstream nodes and ran all eight denoising steps. Its decoded RGBA pixels matched the first Turbo render exactly.
+
+![One-reference and two-reference edits made with 35-step Standard and 8-step Turbo on Metal, with a maximum absolute RGB difference heatmap for each pair](docs/figures/reference-edits-standard-vs-turbo.jpg)
+
+*Figure 5. The two presets retain the character's hair and outfit in both edits, with differences in gesture, framing, and lighting. As in Figure 4, each heatmap shows the largest absolute RGB channel difference per pixel, with values of 64 or higher sharing the top color.*
 
 ## Run locally
 
