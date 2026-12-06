@@ -1,0 +1,28 @@
+# Local environments, datasets, and experimental exports
+/.qwen-local/
+/.mflux-local/
+/.venv/
+/art-reference/
+/runs/
+/benchmarks/
+
+# Local research code and notes
+/FINETUNING_DESIGN.md
+/STYLE_STEERING.md
+/import_reviewed_images.py
+/prepare_qwen_dataset.py
+/qwen_anime_instances.py
+/qwen_dataset_geometry.py
+/qwen_game_style*.py
+/qwen_person_crops.py
+/qwen_style_experiment.py
+/qwen_training_smoke.py
+/tests/test_qwen_dataset.py
+
+# Publish the PCA profile used by the default generation workflow
+/style_profiles/*
+!/style_profiles/qwen21-game-expanded-7cf94678a2b0.safetensors
+
+.DS_Store
+__pycache__/
+*.py[cod]
