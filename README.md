@@ -99,6 +99,27 @@ We compared edge and multiscale detail statistics alongside luminance and satura
 
 The scene and cutout are closest on edge and detail statistics. The two-reference edit has the largest detail gap, visible in the stronger outlines and denser foliage and ground texture of the Standard output in Figure 5. Its tone and saturation statistics are closer on the same relative scale.
 
+### PCA strength ablation
+
+We compared strength 0 and 1.75 with 8-step Turbo on Metal in `personal_character`. For each pair, the positive prompt, seed 42, output dimensions, ordered reference files, reference-encoding resolution, and cache settings were identical. The Qwen reference K/V cache was off in both conditions. Each timing is the first job in a fresh process. We used the verified 1.75 renders from the same workspace and ran strength 0 with the same graph.
+
+![Four side-by-side Turbo comparisons at PCA strength 0 and 1.75 showing the cutout, park scene, and both reference edits](docs/figures/pca-strength-comparison.jpg)
+
+*Figure 8. The cutout renders are 1024 × 1536. The scene and two edit pairs are 1024 × 1024. Both members of each edit pair reuse the same reference files.*
+
+To measure the direction of the change, we re-encoded the final PNGs at the profile's 320 × 448 probe size. An unsteered Qwen backbone read the paired images at σ = 0.35 and 0.70, using fixed neutral text conditioning and three shared noise draws per pair. Each pair used the same foreground weighting. We projected the difference in pooled block-20 image activations onto the calibrated PCA direction. A positive shift points toward the target style. Each percentage is relative to the median held-out target–contrast projection at that noise level.
+
+| Task | Render at 0 | Render at 1.75 | Shift at σ = 0.35 | Shift at σ = 0.70 | Mean target shift |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Transparent character | 5m 48.6s | 3m 35.3s | +24.2% | +29.0% | +26.6% |
+| Background scene | 4m 44.8s | 2m 18.1s | +16.1% | +21.3% | +18.7% |
+| Edit with one reference | 5m 32.1s | 5m 09.7s | +18.0% | +26.8% | +22.4% |
+| Edit with two references | 5m 17.6s | 5m 16.0s | +5.1% | +8.6% | +6.9% |
+
+At strength 1.75, all four pairs moved toward the target direction in each of the three paired noise draws after averaging across the two noise levels. The largest mean shift was the cutout (+26.6% of the held-out contrast gap), followed by the one-reference edit (+22.4%) and scene (+18.7%). The two-reference edit had the smallest shift (+6.9%). The pairs have closely matching compositions, with visible changes in local shading and line detail. The estimates describe these four image pairs from one brief and seed.
+
+Render times are single first-job ComfyUI measurements. In the scene, the sampling clocks were 1m 57s at strength 0 and 1m 46s at 1.75, so most of the difference in total execution time occurred outside denoising.
+
 ## Run locally
 
 ### Install ComfyUI and the custom nodes
