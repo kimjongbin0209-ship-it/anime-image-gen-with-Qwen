@@ -6,6 +6,16 @@ A local research pipeline for anime scene generation, transparent character art,
 
 *Figure 1. Three outputs from the standard 35-step benchmark. The checkerboard shows the character PNG's alpha channel.*
 
+## Pipeline
+
+![Three-panel workflow showing prompt and reference conditioning, the Qwen denoising loop with a choice of GGUF decoder, and RGBA decoding into scene or transparent character PNGs](docs/figures/pipeline-workflow.png)
+
+*Figure 2. Standard inference workflow. Either GGUF decoder supplies weights to the same denoiser. Character mode checks the decoded alpha channel and uses BiRefNet when the native cutout fails that check.*
+
+Ollama with Qwen3.5 can turn a short brief into an English render plan. A saved plan or prompt file goes directly to ComfyUI. For editing, references are encoded as latents and inserted at their ordered image slots.
+
+The [Metal kernel](qwen_mps_kquant.metal) reconstructs eligible Q4_K and Q6_K tensors on MPS, reproducing the portable decoder's FP16 rounding before writing FP16 or BF16 weights for PyTorch Linear. The [style node](qwen_style_comfy_node.py) applies the included PCA direction to generated image tokens. The profile was fit from 249 target–contrast pairs across 23 works.
+
 ## GGUF and Metal benchmark
 
 The background scene and transparent character matched in all four RGBA channels. Both reference edits produced pixel differences. Metal shortened ComfyUI's measured execution time in all four pairs, with savings from **3.1% to 20.7%**.
@@ -19,11 +29,11 @@ The background scene and transparent character matched in all four RGBA channels
 
 ![Grouped horizontal bars compare portable GGUF and Metal execution times across four tasks, with a second panel showing percentage time saved](docs/figures/render-times.png)
 
-*Figure 2. ComfyUI execution-event times in minutes. Each bar represents the first job in a fresh server process.*
+*Figure 3. ComfyUI execution-event times in minutes. Each bar represents the first job in a fresh server process.*
 
 ![Two rows compare reference edits made with portable GGUF and Metal. The heatmaps show where the RGB channel values differ](docs/figures/reference-edits.jpg)
 
-*Figure 3. The one-reference and two-reference edits preserve the broad character design and composition at this display scale. The heatmaps show the largest absolute RGB channel difference at each pixel on a scale capped at 64. The table counts a pixel when any RGBA channel differs, including by one 8-bit level.*
+*Figure 4. The one-reference and two-reference edits preserve the broad character design and composition at this display scale. The heatmaps show the largest absolute RGB channel difference at each pixel on a scale capped at 64. The table counts a pixel when any RGBA channel differs, including by one 8-bit level.*
 
 ### Experimental protocol
 
@@ -36,21 +46,6 @@ The runs used an **Apple M4 Pro with 24 GB of unified memory**, PyTorch 2.14.0, 
 - **Pixel comparison.** We decoded each PNG to 8-bit RGBA and compared all pixels. The largest channel differences in the one-reference and two-reference cases were 195 and 47, respectively, on a 0–255 scale.
 
 The benchmark covers one character brief and one run per backend per case. The source of the pixel differences in reference edits remains undetermined.
-
-## Pipeline
-
-```mermaid
-flowchart LR
-    A["Character brief or prompt file"] --> B["Positive and negative prompts"]
-    B --> D["Qwen-Image-2.1 in ComfyUI"]
-    C["Ordered reference images"] --> D
-    E["Portable or Metal GGUF decoding"] --> D
-    D --> F["PNG and run record"]
-```
-
-The command-line client renders a scene or a transparent full-body character. The character workflow validates the VAE's alpha output and can use BiRefNet to recover the cutout. Ollama with Qwen3.5 can turn a short brief into an English render plan. A saved plan or prompt file goes directly to ComfyUI.
-
-The [Metal kernel](qwen_mps_kquant.metal) reconstructs eligible Q4_K and Q6_K tensors on MPS, reproducing the portable decoder's FP16 rounding before writing FP16 or BF16 weights for PyTorch Linear. The [style node](qwen_style_comfy_node.py) applies the included PCA direction to generated image tokens. The profile was fit from 249 target–contrast pairs across 23 works.
 
 ## Run locally
 
