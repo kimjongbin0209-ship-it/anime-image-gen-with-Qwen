@@ -67,6 +67,20 @@ class CharacterModeTest(unittest.TestCase):
                 args = SimpleNamespace(**(RENDER_ARGUMENTS | overrides))
                 self.assertEqual(render_settings(args, saved, "").get("style_profile"), expected)
 
+    def test_new_renders_default_to_turbo_when_the_settings_allow_it(self):
+        for overrides, negative, preset in (
+            ({}, "", "turbo"),
+            ({}, "watermark", "standard"),
+            ({"steps": 18}, "", "standard"),
+            ({"guidance": 5.0}, "", "standard"),
+            ({"sampler": "er_sde"}, "", "standard"),
+            ({"checkpoint": "other.gguf"}, "", "standard"),
+            ({"preset": "standard"}, "", "standard"),
+        ):
+            with self.subTest(overrides=overrides, negative=negative):
+                args = SimpleNamespace(**(RENDER_ARGUMENTS | overrides))
+                self.assertEqual(render_settings(args, {}, negative)["preset"], preset)
+
     def test_character_plan_keeps_foreground_and_lighting(self):
         plan = {
             "scene_en": "A dark room with moonlight through the window and shallow depth of field",
@@ -123,7 +137,7 @@ class CharacterModeTest(unittest.TestCase):
         with TemporaryDirectory() as directory:
             reference = Path(directory) / "reference.png"
             reference.write_bytes(b"reference contents")
-            argv = ["anime_pipeline.py", "--preset", "turbo", "--plan-only", "--reference", str(reference),
+            argv = ["anime_pipeline.py", "--plan-only", "--reference", str(reference),
                     "--reference-resolution", "512", request]
             with (patch("sys.argv", argv), patch("anime_pipeline.ollama_json", return_value=plan) as ollama,
                   redirect_stdout(io.StringIO()) as output):

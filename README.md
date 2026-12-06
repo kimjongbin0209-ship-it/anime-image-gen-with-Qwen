@@ -181,7 +181,7 @@ python3 anime_pipeline.py --mode character --prompt-file runs/character.txt \
   --preset standard --seed 42 --timeout 21600
 ```
 
-For FastGen, use `--preset turbo` with the Turbo LoRA and a positive prompt. New renders with the included ChatR Q4_K_M checkpoint use the bundled PCA profile in both presets. `--no-style-profile` disables it for a new run. Saved plans replay their recorded profile setting.
+FastGen is the default for new renders with a positive prompt and compatible settings. It uses the Turbo LoRA and the bundled PCA profile on the documented ChatR Q4_K_M checkpoint. Negative prompts and settings that require Standard select the Standard preset. Use `--preset standard` to choose it explicitly. Both presets accept `--no-style-profile`, and saved plans replay their recorded preset and profile settings.
 
 For a background scene, use `--mode scene` and add a location to the prompt. For edits, add `--reference path/to/image.png` once per image, in the order used by the prompt's `<image1>` and `<image2>` references. Set `--reference-resolution 768` to reproduce the two-reference memory setting.
 

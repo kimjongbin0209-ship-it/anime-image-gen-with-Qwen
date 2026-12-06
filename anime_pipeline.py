@@ -302,6 +302,23 @@ def apply_character_defaults(record, *, include_negatives=True):
     record["negative_prompt_en"] = ", ".join(negatives)
 
 
+def select_preset(args, saved_settings, negative_prompt=""):
+    if args.preset is not None:
+        return args.preset
+    if saved_settings or getattr(args, "from_plan", None) is not None:
+        return saved_settings.get("preset", "standard")
+    standard_settings = (
+        negative_prompt.strip()
+        or args.steps not in (None, 8)
+        or args.guidance not in (None, 1.0)
+        or args.sampler not in (None, "euler")
+        or args.checkpoint not in (None, qwen_image.CHECKPOINT)
+        or getattr(args, "style_tokens", False)
+        or getattr(args, "style_lora", None)
+    )
+    return "standard" if standard_settings else "turbo"
+
+
 def load_scene(args):
     if args.prompt_file is not None:
         record = read_prompt_file(args.prompt_file)
@@ -313,7 +330,7 @@ def load_scene(args):
         mode = args.mode or "character"
         plan = plan_with_ollama(
             args.request, mode=mode, has_reference=bool(args.reference),
-            generate_exclusions=args.preset != "turbo",
+            generate_exclusions=select_preset(args, {}) == "standard",
         )
         record = compile_plan(args.request, plan, mode)
         record["mode"] = mode
@@ -349,7 +366,7 @@ def render_settings(args, saved_settings, negative_prompt, mode="scene"):
     if not isinstance(saved_settings, dict):
         raise ValueError("The saved render settings must be a JSON object.")
     saved_preset = saved_settings.get("preset", "standard")
-    preset = args.preset or saved_preset
+    preset = select_preset(args, saved_settings, negative_prompt)
     if preset not in ("standard", "turbo"):
         raise ValueError("The preset must be standard or turbo.")
     turbo = preset == "turbo"
@@ -464,7 +481,8 @@ def main():
     parser.add_argument("--steps", type=int)
     parser.add_argument("--guidance", type=float)
     parser.add_argument("--seed", type=int)
-    parser.add_argument("--preset", choices=("standard", "turbo"))
+    parser.add_argument("--preset", choices=("standard", "turbo"),
+                        help="Turbo is the default for new renders with compatible settings.")
     parser.add_argument("--sampler", choices=("er_sde", "euler"))
     profiles = parser.add_mutually_exclusive_group()
     profiles.add_argument("--style-profile",
