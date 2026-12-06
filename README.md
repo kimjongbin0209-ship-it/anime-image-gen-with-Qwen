@@ -8,9 +8,9 @@ A local research pipeline for anime scene generation, transparent character art,
 
 ## Pipeline
 
-![Three-panel workflow showing prompt and reference conditioning, the Qwen denoising loop with a choice of GGUF decoder, and RGBA decoding into scene or transparent character PNGs](docs/figures/pipeline-workflow.png)
+![Illustrated Qwen workflow showing text and image inputs, the standard and Turbo generation paths, and sample scene, transparent character, and reference-edit outputs](docs/figures/pipeline-workflow.png)
 
-*Figure 2. Standard inference workflow. Either GGUF decoder supplies weights to the same denoiser. Character mode checks the decoded alpha channel and uses BiRefNet when the native cutout fails that check.*
+*Figure 2. Image-led workflow with the 35-step comparison of portable GGUF and Metal and the 8-step Turbo experiment on Metal. The examples show all four benchmark tasks. Character mode checks the decoded alpha and uses BiRefNet when needed.*
 
 Ollama with Qwen3.5 can turn a short brief into an English render plan. A saved plan or prompt file goes directly to ComfyUI. For editing, references are encoded as latents and inserted at their ordered image slots.
 
